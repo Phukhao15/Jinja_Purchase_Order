@@ -1,0 +1,183 @@
+<style>
+    body {
+        font-family: "TH Sarabun New", "TH Sarabun", Arial, sans-serif;
+        font-size: 12px;
+        margin: 0;
+        padding: 10px; /* ลด padding */
+    }
+
+    /* Items Table - PDF Compatible */
+    .items-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 10px 0; /* ลด margin */
+        font-size: 10px;
+        /* เอา page-break-inside: avoid; ออก */
+    }
+
+    .items-table th {
+        background-color: #f0f0f0;
+        border: 1px solid #000;
+        padding: 8px 4px;
+        text-align: center;
+        font-weight: bold;
+    }
+
+    .items-table td {
+        border: 1px solid #ddd;
+        padding: 8px 4px;
+        vertical-align: top;
+    }
+
+    .items-table td.description {
+        text-align: left;
+        max-width: 200px;
+        word-wrap: break-word;
+    }
+
+    .items-table td.number {
+        text-align: right;
+    }
+
+    .items-table td.center {
+        text-align: center;
+    }
+
+    .reseller-info {
+        padding: 8px;
+        text-align: left;
+        line-height: 1.4;
+    }
+
+    .reseller-info strong {
+        font-weight: bold;
+    }
+
+    /* ปรับปรุงการตั้งค่าสำหรับการพิมพ์ */
+    @media print {
+        body {
+            color-adjust: exact;
+            padding: 5px; /* ลด padding */
+            margin: 0;
+        }
+        
+        /* อนุญาตให้ตารางแบ่งหน้าได้ */
+        .items-table {
+            page-break-inside: auto;
+        }
+        
+        .items-table tbody tr {
+            page-break-inside: avoid;
+            page-break-after: auto;
+        }
+        
+        /* ป้องกันการแบ่งหน้าสำหรับ header */
+        .items-table thead {
+            display: table-header-group;
+        }
+        
+        .items-table thead tr {
+            page-break-inside: avoid;
+            page-break-after: avoid;
+        }
+        
+        /* ปรับ page margin */
+        @page {
+            size: A4;
+            margin: 10mm;
+        }
+    }
+</style>
+
+<div class="margin-top">
+    <table class="items-table">
+        <thead>
+            <tr>
+                <th style="width: 12%;">Item Code</th>
+                <th style="width: 30%;">Item Description</th>
+                <th style="width: 12%;">Location</th>
+                <th style="width: 12%;">So No.</th>
+                <th style="width: 10%;">Quantity</th>
+                <th style="width: 12%;">Unit Price</th>
+                <th style="width: 12%;">Amount</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in doc.items %}
+            <tr>
+                <td class="center">{{ item.item_code}}</td>
+               <td class="description">
+  {{ item.description }} : {{ item.supplier_part_no }}
+</td>
+
+                <td class="center">{{ item.warehouse}}</td>
+                <td class="center">{{ item.sales_order }}</td>
+                <td class="number">{{ item.qty }}</td>
+                <td class="number">{{ frappe.format_value(item.rate, currency=doc.currency) }}</td>
+                <td class="number">{{ frappe.format_value(item.amount, currency=doc.currency) }}</td>
+            </tr>
+            {% endfor %}
+            <tr>
+                <td colspan="7" class="reseller-info">
+                    {% if doc.supplier_name in ['Sangfor Technologies (Hong Kong) Limited', 'SOPHOS LTD'] %}
+                        <strong>Reseller:</strong> {{ doc.get('reseller') }}<br>
+                        <strong></strong> {{ doc.get('reseller_address') }}<br><br>
+                        <strong>End User:</strong> {{ doc.get('user') }}<br>
+                        <strong></strong> {{ doc.get('user_address') }}
+                    
+                    {% else %}
+                        {# --- 1. ดึงข้อมูล Reseller (ตาม Logic ใหม่) --- #}
+                        {% set w_resell_eng = frappe.db.get_value('Customer', doc.partner_customer_name, 'customer_name_eng') %}
+                        {% set w_resell_orig = frappe.db.get_value('Customer', doc.partner_customer_name, 'customer_name') %}
+
+                        {# --- 2. ดึงข้อมูล End User --- #}
+                        {% set w_companyname = frappe.db.get_value('Endcustomer', doc.endcustomer_name,'customer_name') %}
+                        
+                        {# --- 3. แสดงผล Reseller ตามลำดับความสำคัญ (ถ้าทั้งหมดไม่มีค่า จะแสดง None) --- #}
+                        <strong>Reseller:</strong> {{ w_resell_eng or doc.get('partner_customer') or w_resell_orig }}<br>
+                        
+                        {# --- 4. ตรรกะการแสดงผลที่อยู่ Reseller (partner_customer_full_address) --- #}
+                        {% set address_val = doc.get('partner_customer_full_address') %}
+                        {% set display_address = None %}
+
+                        {% if address_val %}
+                            {# 4.1 ตรวจสอบว่าขึ้นต้นด้วย '00000' หรือไม่ #}
+                            {% if address_val.startswith('00000') %}
+                                {# ใช้ [5:] เพื่อตัด 5 ตัวแรก ('00000') ออก แล้วต่อด้วย 'Head Quarter' #}
+                                {% set display_address = 'Head Quarter' + address_val[5:] %}
+                            
+                            {# 4.2 ตรวจสอบว่าขึ้นต้นด้วย '0000' และตัวที่ 5 (index ที่ 4) เป็นตัวเลข 1-9 #}
+                            {% elif address_val.startswith('0000') and address_val[4] in ['1', '2', '3', '4', '5', '6', '7', '8', '9'] %}
+                                {# ใช้ [4:] เพื่อตัด 4 ตัวแรก ('0000') ออก แล้วต่อด้วย 'Branch ' #}
+                                {% set display_address = 'Branch ' + address_val[4:] %}
+
+                            {# 4.3 กรณีไม่เข้าเงื่อนไขใดๆ เลย #}
+                            {% else %}
+                                {% set display_address = address_val %}
+                            {% endif %}
+                        {% endif %}
+                        
+                        <strong></strong> {{ display_address }}<br><br>
+                        
+                        <strong>End User:</strong> {{ w_companyname or doc.get('endcustomer_name') }}<br>
+                        <strong></strong> {{ doc.get('endcustomer_address') }}
+                    {% endif %}
+
+                    <br><br>
+                    {% if doc.supplier_name == 'บริษัท ฮิวเลตต์-แพคการ์ด (ประเทศไทย) จำกัด' %}
+                        {% if doc.get('hpe_claim_code') %}
+                            <strong>HPE Claim Code:</strong> {{ doc.get('hpe_claim_code') }}<br>
+                        {% endif %}
+                        {% if doc.get('contact_display') %}
+                            <strong>Sale Person:</strong> {{ doc.get('contact_display') }}
+                        {% endif %}
+                    {% else %}
+                        {% if doc.get('quote_id') %}
+                            <strong>Quote ID:</strong> {{ doc.get('quote_id') }}
+                        {% endif %}
+                    {% endif %}
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>

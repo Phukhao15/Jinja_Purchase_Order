@@ -1,0 +1,131 @@
+<style>
+    body {
+        font-family: "TH Sarabun New", "TH Sarabun", Arial, sans-serif;
+        font-size: 12px;
+        margin: 0;
+        padding: 5px;
+    }
+    .invoice-footer {
+        border-top: 2px solid #000;
+        border-bottom: 2px solid #000;
+        padding: 8px 0;
+        margin-top: 10px;
+        page-break-inside: avoid;
+    }
+    .footer-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    .footer-table td {
+        vertical-align: top;
+        padding: 8px;
+    }
+    .left-section {
+        width: 60%;
+        padding-right: 15px;
+    }
+    .right-section {
+        width: 40%;
+    }
+    .po-reference {
+        font-weight: bold;
+        margin-bottom: 60px;
+        font-size: 10px;
+    }
+    .amount-in-words {
+        font-weight: bold;
+        font-size: 10px;
+        margin-top: 3px;
+    }
+    .summary-table {
+        width: 100%;
+        border-collapse: collapse;
+        float: right;
+        font-size: 10px;
+    }
+    .summary-table td {
+        padding: 2px 6px;
+    }
+    .summary-table td:first-child {
+        text-align: left;
+        width: 70%;
+    }
+    .summary-table td:last-child {
+        text-align: right;
+        width: 30%;
+    }
+    .total-row td {
+        border-top: 1px solid #000;
+        font-weight: bold;
+        padding-top: 6px;
+        font-size: 10px;
+    }
+    @media print {
+        body { padding: 0; margin: 0; color-adjust: exact; -webkit-print-color-adjust: exact; }
+        .invoice-footer { page-break-inside: avoid; page-break-before: auto; }
+        tr { page-break-inside: avoid; page-break-after: auto; }
+        @page { size: A4; margin: 10mm; }
+    }
+</style>
+
+<div class="invoice-footer">
+    <table class="footer-table">
+        <tr>
+            <td class="left-section">
+                <div class="po-reference">
+                    Please refer PO Number on your Invoices
+                </div>
+                <div class="amount-in-words">
+                    {% if doc.currency == "THB" %}
+                        {{ frappe.utils.money_in_thai(doc.grand_total) }}
+                    {% else %}
+                        {% set money_text = frappe.utils.money_in_words(doc.grand_total, doc.currency).upper() %}
+                        {% set final_text = money_text.replace(doc.currency, "").replace("-P", "").replace("DOLLARS", "").replace("DOLLAR", "") %}
+                        {{ final_text.strip() }}
+                    {% endif %}
+                </div>
+            </td>
+            
+            <td class="right-section">
+                <table class="summary-table">
+                    <tr>
+                        <td>Net Goods/Service</td>
+                        <td>{{ doc.get_formatted("total") }}</td>
+                    </tr>
+                    <tr>
+                        <td>Discount</td>
+                        <td>{{ doc.get_formatted("discount_amount") }}</td>
+                    </tr>
+                    <tr>
+                        <td>Total</td>
+                        <td>{{ doc.get_formatted("net_total") }}</td>
+                    </tr>
+
+                    {% if doc.total_taxes_and_charges %}
+                        {% for tax in doc.taxes %}
+                        <tr>
+                            <td>
+                                {% if tax.rate == 7 %}
+                                    VAT 7%
+                                {% else %}
+                                    {{ tax.description }}
+                                {% endif %}
+                            </td>
+                            <td>{{ tax.get_formatted("tax_amount", doc) }}</td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td>VAT 0%</td>
+                            <td>0.00</td>
+                        </tr>
+                    {% endif %}
+                    <tr class="total-row">
+                        <td>Total Amount</td>
+                        <td>{{ doc.get_formatted("grand_total") }}</td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</div>
